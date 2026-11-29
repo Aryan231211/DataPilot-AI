@@ -1,0 +1,29 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+*.pyd
+.venv/
+venv/
+.env
+.env.*
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# User datasets and generated files
+data/uploads/*
+data/processed/*
+reports/*
+
+# Keep folder structure
+!data/uploads/.gitkeep
+!data/processed/.gitkeep
+!reports/.gitkeep
+
+# Test and coverage
+.pytest_cache/
+.coverage
+htmlcov/

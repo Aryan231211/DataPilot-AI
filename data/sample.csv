@@ -1,0 +1,8 @@
+﻿Name,Age,Salary,Department
+Employee_A,22,35000,IT
+Employee_B,25,45000,HR
+Employee_C,24,50000,IT
+Employee_D,23,42000,Finance
+Employee_E,28,60000,IT
+Employee_B,25,45000,HR
+Employee_F,26,,Finance
