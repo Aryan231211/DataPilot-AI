@@ -19,6 +19,8 @@ from app.services.cleaning_service import (
     apply_cleaning_operations,
 )
 from app.services.export_service import export_cleaned_dataset
+from app.services.report_service import generate_analysis_report
+from app.services.pdf_report_service import generate_pdf_report
 from fastapi.responses import FileResponse
 class CleaningOperationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -359,3 +361,55 @@ def export_dataset(
             status_code=400,
             detail=str(exc),
         ) from exc
+@app.get("/api/v1/datasets/{dataset_id}/report")
+def get_dataset_report(dataset_id: str):
+    """Generate an analyst-style report for an uploaded dataset."""
+
+    dataset_path = find_dataset_file(dataset_id)
+    df = load_dataset(str(dataset_path))
+
+    eda_report = analyze_dataset(df)
+    quality_report = analyze_data_quality(df)
+
+    report = generate_analysis_report(
+        df,
+        eda_report,
+        quality_report,
+    )
+
+    return {
+        "dataset_id": dataset_id,
+        "report": report,
+    }
+
+@app.get("/api/v1/datasets/{dataset_id}/report/pdf")
+def download_dataset_report_pdf(dataset_id: str):
+    """Generate and download a PDF analysis report."""
+
+    dataset_path = find_dataset_file(dataset_id)
+    df = load_dataset(str(dataset_path))
+
+    eda_report = analyze_dataset(df)
+    quality_report = analyze_data_quality(df)
+
+    report = generate_analysis_report(
+        df,
+        eda_report,
+        quality_report,
+    )
+
+    REPORT_DIR = Path("reports")
+    REPORT_DIR.mkdir(parents=True, exist_ok=True)
+
+    output_path = REPORT_DIR / f"{uuid4().hex}_report.pdf"
+
+    generate_pdf_report(
+        report,
+        str(output_path),
+    )
+
+    return FileResponse(
+        path=output_path,
+        media_type="application/pdf",
+        filename=f"datapilot_{dataset_id}_report.pdf",
+    )
