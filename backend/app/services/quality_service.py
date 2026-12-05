@@ -136,10 +136,70 @@ def analyze_data_quality(df: pd.DataFrame) -> dict:
         round(duplicate_rows / rows * 100, 2)
         if rows else 0.0
     )
+        # 6. Overall data quality score
+
+    missing_penalty = min(
+        (missing_percentage / 100) * 40,
+        40,
+    )
+
+    duplicate_penalty = min(
+        (duplicate_percentage / 100) * 25,
+        25,
+    )
+
+    constant_penalty = (
+        (len(constant_columns) / columns) * 15
+        if columns else 0
+    )
+
+    cardinality_penalty = (
+        (len(high_cardinality_columns) / columns) * 10
+        if columns else 0
+    )
+
+    total_outliers = sum(
+        item["count"] for item in outlier_details
+    )
+
+    numeric_column_count = len(numeric.columns)
+
+    outlier_penalty = (
+        min(
+            (total_outliers / (rows * numeric_column_count)) * 10,
+            10,
+        )
+        if rows and numeric_column_count else 0
+    )
+
+    score_breakdown = {
+        "missing_values_penalty": round(missing_penalty, 2),
+        "duplicate_records_penalty": round(duplicate_penalty, 2),
+        "constant_columns_penalty": round(constant_penalty, 2),
+        "high_cardinality_penalty": round(cardinality_penalty, 2),
+        "potential_outliers_penalty": round(outlier_penalty, 2),
+    }
+
+    quality_score = round(
+        max(0, 100 - sum(score_breakdown.values())),
+        2,
+    )
+
+    if quality_score >= 90:
+        quality_status = "Excellent"
+    elif quality_score >= 75:
+        quality_status = "Good"
+    elif quality_score >= 50:
+        quality_status = "Needs review"
+    else:
+        quality_status = "Poor"
 
     return {
         "rows": int(rows),
         "columns": int(columns),
+        "quality_score": quality_score,
+        "quality_status": quality_status,
+        "score_breakdown": score_breakdown,
         "missing_cells": missing_cells,
         "missing_percentage": missing_percentage,
         "duplicate_rows": duplicate_rows,

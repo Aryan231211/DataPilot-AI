@@ -31,12 +31,13 @@ def generate_analysis_report(
         "warning_count", 0
     )
 
-    if warning_count == 0:
-        quality_status = "Good"
-    elif missing_percentage >= 20 or duplicate_rows > 0:
-        quality_status = "Needs attention"
-    else:
-        quality_status = "Review recommended"
+    quality_score = quality_report.get("quality_score", 100.0)
+    quality_status = quality_report.get(
+        "quality_status", "Excellent"
+    )
+    score_breakdown = quality_report.get(
+        "score_breakdown", {}
+    )
 
     executive_summary = (
         f"The dataset contains {rows} rows and {columns} columns. "
@@ -125,6 +126,9 @@ def generate_analysis_report(
         },
         "data_quality": {
             "status": quality_status,
+            "quality_score": quality_score,
+            "score_breakdown": score_breakdown,
+            "score_scale": "0-100",
             "missing_cells": quality_report.get(
                 "missing_cells", 0
             ),

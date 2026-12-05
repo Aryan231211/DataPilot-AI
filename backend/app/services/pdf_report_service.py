@@ -135,6 +135,7 @@ def generate_pdf_report(report: dict, output_path: str) -> str:
 
     quality_rows = [
         ["Overall status", quality.get("status", "N/A")],
+        ["Quality score", f"{quality.get('quality_score', 'N/A')} / 100"],
         ["Missing cells", quality.get("missing_cells", "N/A")],
         ["Missing percentage", f"{quality.get('missing_percentage', 0)}%"],
         ["Duplicate rows", quality.get("duplicate_rows", "N/A")],
@@ -142,6 +143,21 @@ def generate_pdf_report(report: dict, output_path: str) -> str:
     ]
 
     story.append(make_table(["Metric", "Value"], quality_rows))
+    score_breakdown = quality.get("score_breakdown", {})
+
+    if score_breakdown:
+        story.append(Spacer(1, 4 * mm))
+        story.append(paragraph("Quality Score Breakdown", "ReportBody"))
+
+        breakdown_rows = [
+            [name.replace("_", " ").title(), penalty]
+            for name, penalty in score_breakdown.items()
+        ]
+
+        story.append(make_table(
+            ["Quality Factor", "Penalty Points"],
+            breakdown_rows,
+        ))
 
     warnings = quality.get("warnings", [])
 
