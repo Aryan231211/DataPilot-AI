@@ -12,6 +12,7 @@ import DataCleaning from './pages/DataCleaning'
 
 import {
   uploadDataset,
+  getDatasets,
   checkBackendHealth,
 } from './services/api'
 
@@ -26,18 +27,44 @@ const dataset =
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    const checkConnection = async () => {
+    useEffect(() => {
+    const initializeApp = async () => {
       try {
         await checkBackendHealth()
         setBackendOnline(true)
+
+        const savedDatasets = await getDatasets()
+        setDatasets(savedDatasets)
+
+        const savedActiveId = localStorage.getItem(
+          'datapilot_active_dataset'
+        )
+
+        const activeExists = savedDatasets.some(
+          (item) => item.dataset_id === savedActiveId
+        )
+
+        if (activeExists) {
+          setActiveDatasetId(savedActiveId)
+        } else if (savedDatasets.length > 0) {
+          setActiveDatasetId(savedDatasets[0].dataset_id)
+        }
       } catch {
         setBackendOnline(false)
       }
     }
 
-    checkConnection()
+    initializeApp()
   }, [])
+
+  useEffect(() => {
+    if (activeDatasetId) {
+      localStorage.setItem(
+        'datapilot_active_dataset',
+        activeDatasetId
+      )
+    }
+  }, [activeDatasetId])
 
   const handleUpload = async (event) => {
     const file = event.target.files?.[0]
@@ -145,5 +172,4 @@ setActiveDatasetId(result.dataset_id)
     </div>
   )
 }
-
 export default App

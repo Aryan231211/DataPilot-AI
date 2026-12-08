@@ -1,4 +1,4 @@
-﻿
+﻿import json
 from pathlib import Path
 from uuid import uuid4
 
@@ -61,6 +61,32 @@ app.add_middleware(
 BASE_DIR = Path(__file__).resolve().parents[2]
 UPLOAD_DIR = BASE_DIR / "data" / "uploads"
 PROCESSED_DIR = BASE_DIR / "data" / "processed"
+METADATA_FILE = UPLOAD_DIR / "dataset_metadata.json"
+def save_dataset_metadata(dataset_id: str, filename: str):
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+    metadata = {"datasets": []}
+
+    if METADATA_FILE.exists():
+        with METADATA_FILE.open("r", encoding="utf-8") as file:
+            metadata = json.load(file)
+
+    datasets = metadata.get("datasets", [])
+
+    datasets = [
+        item for item in datasets
+        if item["dataset_id"] != dataset_id
+    ]
+
+    datasets.append({
+        "dataset_id": dataset_id,
+        "filename": filename,
+    })
+
+    metadata["datasets"] = datasets
+
+    with METADATA_FILE.open("w", encoding="utf-8") as file:
+        json.dump(metadata, file, indent=2)
 
 MAX_FILE_SIZE = 25 * 1024 * 1024
 ALLOWED_EXTENSIONS = {".csv", ".xlsx", ".xls"}
@@ -148,6 +174,7 @@ async def upload_dataset(file: UploadFile = File(...)):
         quality_report = analyze_data_quality(df)
         eda_report = analyze_dataset(df)
         cleaning_report = generate_cleaning_recommendations(df)
+        save_dataset_metadata(saved_path.stem, file.filename)
 
         return {
             "message": "Dataset uploaded and analyzed successfully.",
@@ -177,6 +204,48 @@ async def upload_dataset(file: UploadFile = File(...)):
 
     finally:
         await file.close()
+
+@app.get("/api/v1/datasets")
+def list_datasets():
+    if not METADATA_FILE.exists():
+        return []
+
+    try:
+        with METADATA_FILE.open("r", encoding="utf-8") as file:
+            metadata = json.load(file)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to read dataset metadata.",
+        ) from exc
+
+    registered_datasets = metadata.get("datasets", [])
+    results = []
+
+    for item in registered_datasets:
+        dataset_id = item.get("dataset_id")
+        filename = item.get("filename")
+
+        if not dataset_id or not filename:
+            continue
+
+        try:
+            dataset_path = find_dataset_file(dataset_id)
+        except HTTPException:
+            continue
+
+        df = load_dataset(str(dataset_path))
+
+        results.append({
+            "dataset_id": dataset_id,
+            "filename": filename,
+            "file_size_bytes": dataset_path.stat().st_size,
+            "profile": profile_dataset(df),
+            "quality_report": analyze_data_quality(df),
+            "eda_report": analyze_dataset(df),
+            "cleaning_report": generate_cleaning_recommendations(df),
+        })
+            return results
 @app.post("/api/v1/datasets/{dataset_id}/clean")
 def clean_dataset(dataset_id: str, request: CleaningRequest):
     # Locate and load the original dataset

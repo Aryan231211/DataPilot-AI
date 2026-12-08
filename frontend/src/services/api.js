@@ -16,6 +16,10 @@ export const uploadDataset = async (file) => {
 
   return response.data
 }
+export const getDatasets = async () => {
+  const response = await api.get('/api/v1/datasets')
+  return response.data
+}
 export const getDatasetReport = async (datasetId) => {
   const response = await api.get(
     `/api/v1/datasets/${datasetId}/report`
