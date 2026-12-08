@@ -18,7 +18,11 @@ import {
 function App() {
   const [activePage, setActivePage] = useState('overview')
   const [backendOnline, setBackendOnline] = useState(false)
-  const [dataset, setDataset] = useState(null)
+  const [datasets, setDatasets] = useState([])
+const [activeDatasetId, setActiveDatasetId] = useState(null)
+
+const dataset =
+  datasets.find((item) => item.dataset_id === activeDatasetId) || null
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
 
@@ -45,7 +49,8 @@ function App() {
 
     try {
       const result = await uploadDataset(file)
-      setDataset(result)
+      setDatasets((current) => [result, ...current])
+setActiveDatasetId(result.dataset_id)
       setActivePage('overview')
     } catch (err) {
   const detail = err.response?.data?.detail
@@ -119,7 +124,12 @@ function App() {
 )}
 
 {activePage === 'datasets' && (
-  <Datasets dataset={dataset} />
+  <Datasets
+  dataset={dataset}
+  datasets={datasets}
+  activeDatasetId={activeDatasetId}
+  onSelectDataset={setActiveDatasetId}
+/>
 )}
 {activePage === 'quality' && (
   <DataQuality dataset={dataset} />
