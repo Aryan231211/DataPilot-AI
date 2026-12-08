@@ -6,6 +6,7 @@ function Sidebar({ activePage, onNavigate, backendOnline }) {
     { id: 'quality', label: 'Data Quality', icon: '◈' },
     { id: 'visualizations', label: 'Visualizations', icon: '▥' },
     { id: 'reports', label: 'Reports', icon: '▧' },
+    { id: 'cleaning', label: 'Data Cleaning', icon: '✦' },
   ]
 
   return (

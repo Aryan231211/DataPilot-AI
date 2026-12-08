@@ -40,4 +40,25 @@ export const checkBackendHealth = async () => {
   return response.data
 }
 
+export const previewDatasetCleaning = async (datasetId, operations) => {
+  const response = await api.post(
+    `/api/v1/datasets/${datasetId}/clean`,
+    { operations }
+  )
+  return response.data
+}
+
+export const exportCleanedDataset = async (datasetId, operations, fileFormat) => {
+  const response = await api.post(
+    `/api/v1/datasets/${datasetId}/export`,
+    { operations },
+    {
+      params: { file_format: fileFormat },
+      responseType: 'blob',
+    }
+  )
+  return response.data
+}
+
+
 export default api

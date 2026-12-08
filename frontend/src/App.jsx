@@ -8,6 +8,7 @@ import Datasets from './pages/Datasets'
 import DataQuality from './pages/DataQuality'
 import Reports from './pages/Reports'
 import Visualizations from './pages/Visualizations'
+import DataCleaning from './pages/DataCleaning'
 
 import {
   uploadDataset,
@@ -83,6 +84,10 @@ function App() {
       title: 'Reports',
       description: 'Access automated analysis reports',
     },
+    cleaning: {
+  title: 'Data Cleaning',
+  description: 'Review recommendations and clean your dataset safely',
+    },
   }
 
   const currentPage = pageDetails[activePage]
@@ -122,7 +127,7 @@ function App() {
 {activePage === 'reports' && (
   <Reports dataset={dataset} />
 )}
-
+{activePage === 'cleaning' && <DataCleaning dataset={dataset} />}
 {activePage === 'visualizations' && (
   <Visualizations dataset={dataset} />
 )}
