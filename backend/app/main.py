@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict
 from app.services.eda_service import analyze_dataset
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.services.dataset_service import (
     load_dataset,
@@ -50,7 +51,13 @@ app = FastAPI(
     description="An AI-powered automated data analysis platform.",
     version="0.1.0",
 )
-
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 BASE_DIR = Path(__file__).resolve().parents[2]
 UPLOAD_DIR = BASE_DIR / "data" / "uploads"
 PROCESSED_DIR = BASE_DIR / "data" / "processed"

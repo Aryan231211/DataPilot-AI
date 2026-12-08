@@ -1,0 +1,134 @@
+import { useEffect, useState } from 'react'
+import './App.css'
+
+import Sidebar from './components/Sidebar'
+import Header from './components/Header'
+import Overview from './pages/Overview'
+import Datasets from './pages/Datasets'
+import DataQuality from './pages/DataQuality'
+import Reports from './pages/Reports'
+import Visualizations from './pages/Visualizations'
+
+import {
+  uploadDataset,
+  checkBackendHealth,
+} from './services/api'
+
+function App() {
+  const [activePage, setActivePage] = useState('overview')
+  const [backendOnline, setBackendOnline] = useState(false)
+  const [dataset, setDataset] = useState(null)
+  const [uploading, setUploading] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const checkConnection = async () => {
+      try {
+        await checkBackendHealth()
+        setBackendOnline(true)
+      } catch {
+        setBackendOnline(false)
+      }
+    }
+
+    checkConnection()
+  }, [])
+
+  const handleUpload = async (event) => {
+    const file = event.target.files?.[0]
+
+    if (!file) return
+
+    setUploading(true)
+    setError('')
+
+    try {
+      const result = await uploadDataset(file)
+      setDataset(result)
+      setActivePage('overview')
+    } catch (err) {
+  const detail = err.response?.data?.detail
+
+  const errorMessage = Array.isArray(detail)
+    ? detail.map((item) => item.msg).join(', ')
+    : typeof detail === 'string'
+      ? detail
+      : 'Unable to upload dataset. Please try again.'
+
+  setError(errorMessage)
+} finally {
+      setUploading(false)
+      event.target.value = ''
+    }
+  }
+
+  const pageDetails = {
+    overview: {
+      title: 'Overview',
+      description: 'Your data intelligence workspace',
+    },
+    datasets: {
+      title: 'Datasets',
+      description: 'Manage your uploaded datasets',
+    },
+    quality: {
+      title: 'Data Quality',
+      description: 'Monitor and understand data quality',
+    },
+    visualizations: {
+      title: 'Visualizations',
+      description: 'Explore your data visually',
+    },
+    reports: {
+      title: 'Reports',
+      description: 'Access automated analysis reports',
+    },
+  }
+
+  const currentPage = pageDetails[activePage]
+
+  return (
+    <div className="app-layout">
+      <Sidebar
+        activePage={activePage}
+        onNavigate={setActivePage}
+        backendOnline={backendOnline}
+      />
+
+      <main className="main-content">
+        <Header
+          title={currentPage.title}
+          description={currentPage.description}
+          onUpload={handleUpload}
+          uploading={uploading}
+        />
+
+        {error && (
+          <div className="error-message">
+            {error}
+          </div>
+        )}
+
+        {activePage === 'overview' && (
+  <Overview dataset={dataset} />
+)}
+
+{activePage === 'datasets' && (
+  <Datasets dataset={dataset} />
+)}
+{activePage === 'quality' && (
+  <DataQuality dataset={dataset} />
+)}
+{activePage === 'reports' && (
+  <Reports dataset={dataset} />
+)}
+
+{activePage === 'visualizations' && (
+  <Visualizations dataset={dataset} />
+)}
+      </main>
+    </div>
+  )
+}
+
+export default App
