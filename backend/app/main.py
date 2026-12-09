@@ -245,7 +245,7 @@ def list_datasets():
             "eda_report": analyze_dataset(df),
             "cleaning_report": generate_cleaning_recommendations(df),
         })
-            return results
+        return results
 @app.post("/api/v1/datasets/{dataset_id}/clean")
 def clean_dataset(dataset_id: str, request: CleaningRequest):
     # Locate and load the original dataset

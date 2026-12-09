@@ -73,6 +73,50 @@ function DataQuality({ dataset }) {
           </div>
         ))}
       </div>
+            <div className="quality-details-card">
+        <h3>Outlier Analysis</h3>
+        <p>
+          Potential numerical outliers detected using the IQR method.
+        </p>
+
+        {quality?.potential_outliers?.length > 0 ? (
+          quality.potential_outliers.map((outlier) => (
+            <div className="warning-item" key={outlier.column}>
+              <strong>{outlier.column}</strong>
+
+              <p>
+                Outliers detected: {outlier.count}
+              </p>
+
+              <p>
+                Percentage: {outlier.percentage}%
+              </p>
+
+              <p>
+                Sample size: {outlier.sample_size}
+              </p>
+
+              <p>
+                Detection method: {outlier.method}
+              </p>
+
+              <p>
+                Lower bound: {Number(outlier.lower_bound).toFixed(2)}
+              </p>
+
+              <p>
+                Upper bound: {Number(outlier.upper_bound).toFixed(2)}
+              </p>
+
+              <p>
+                Detected values: {outlier.values.join(', ')}
+              </p>
+            </div>
+          ))
+        ) : (
+          <p>No potential numerical outliers detected.</p>
+        )}
+      </div>
 
       <div className="quality-details-card">
         <h3>Quality Warnings</h3>

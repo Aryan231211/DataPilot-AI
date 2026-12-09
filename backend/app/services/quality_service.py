@@ -105,14 +105,21 @@ def analyze_data_quality(df: pd.DataFrame) -> dict:
         lower_bound = q1 - 1.5 * iqr
         upper_bound = q3 + 1.5 * iqr
 
-        outlier_count = int(
-            ((values < lower_bound) | (values > upper_bound)).sum()
-        )
+        outlier_mask = (values < lower_bound) | (values > upper_bound)
+        outlier_values = values[outlier_mask]
+
+        outlier_count = int(len(outlier_values))
 
         if outlier_count > 0:
             outlier_details.append({
                 "column": str(column),
                 "count": outlier_count,
+                "values": outlier_values.tolist(),
+                "percentage": round(
+                    (outlier_count / len(values)) * 100, 2
+                ),
+                "sample_size": int(len(values)),
+                "method": "IQR",
                 "lower_bound": float(lower_bound),
                 "upper_bound": float(upper_bound),
             })
@@ -126,7 +133,6 @@ def analyze_data_quality(df: pd.DataFrame) -> dict:
                     f"in '{column}' using the IQR method."
                 ),
             })
-
     missing_percentage = (
         round(missing_cells / total_cells * 100, 2)
         if total_cells else 0.0
