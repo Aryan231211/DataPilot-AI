@@ -13,6 +13,7 @@ function Header({ title, description, onUpload, uploading }) {
           <input
             type="file"
             accept=".csv,.xlsx,.xls"
+            multiple
             onChange={onUpload}
             disabled={uploading}
             hidden

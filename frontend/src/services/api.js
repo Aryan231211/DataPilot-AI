@@ -16,6 +16,20 @@ export const uploadDataset = async (file) => {
 
   return response.data
 }
+export const uploadMultipleDatasets = async (files) => {
+  const formData = new FormData()
+
+  files.forEach((file) => {
+    formData.append('files', file)
+  })
+
+  const response = await api.post(
+    '/api/v1/datasets/upload/multiple',
+    formData
+  )
+
+  return response.data
+}
 export const getDatasets = async () => {
   const response = await api.get('/api/v1/datasets')
   return response.data

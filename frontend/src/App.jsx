@@ -12,6 +12,7 @@ import DataCleaning from './pages/DataCleaning'
 
 import {
   uploadDataset,
+  uploadMultipleDatasets,
   getDatasets,
   checkBackendHealth,
 } from './services/api'
@@ -67,33 +68,59 @@ const dataset =
   }, [activeDatasetId])
 
   const handleUpload = async (event) => {
-    const file = event.target.files?.[0]
+  const files = Array.from(event.target.files || [])
 
-    if (!file) return
+  if (files.length === 0) return
 
-    setUploading(true)
-    setError('')
+  setUploading(true)
+  setError('')
 
-    try {
-      const result = await uploadDataset(file)
+  try {
+    if (files.length === 1) {
+      const result = await uploadDataset(files[0])
+
       setDatasets((current) => [result, ...current])
-setActiveDatasetId(result.dataset_id)
+      setActiveDatasetId(result.dataset_id)
       setActivePage('overview')
-    } catch (err) {
-  const detail = err.response?.data?.detail
+    } else {
+      const result = await uploadMultipleDatasets(files)
 
-  const errorMessage = Array.isArray(detail)
-    ? detail.map((item) => item.msg).join(', ')
-    : typeof detail === 'string'
-      ? detail
-      : 'Unable to upload dataset. Please try again.'
+      const successfulUploads = result.successful_uploads || []
+      const failedUploads = result.failed_uploads || []
 
-  setError(errorMessage)
-} finally {
-      setUploading(false)
-      event.target.value = ''
+      if (successfulUploads.length > 0) {
+        setDatasets((current) => [
+          ...successfulUploads,
+          ...current,
+        ])
+
+        setActiveDatasetId(successfulUploads[0].dataset_id)
+        setActivePage('overview')
+      }
+
+      if (failedUploads.length > 0) {
+        setError(
+          failedUploads
+            .map((item) => `${item.filename}: ${item.error}`)
+            .join(' | ')
+        )
+      }
     }
+  } catch (err) {
+    const detail = err.response?.data?.detail
+
+    const errorMessage = Array.isArray(detail)
+      ? detail.map((item) => item.msg).join(', ')
+      : typeof detail === 'string'
+        ? detail
+        : 'Unable to upload dataset. Please try again.'
+
+    setError(errorMessage)
+  } finally {
+    setUploading(false)
+    event.target.value = ''
   }
+}
 
   const pageDetails = {
     overview: {

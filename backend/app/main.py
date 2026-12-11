@@ -205,6 +205,122 @@ async def upload_dataset(file: UploadFile = File(...)):
     finally:
         await file.close()
 
+
+@app.post("/api/v1/datasets/upload/multiple")
+async def upload_multiple_datasets(files: list[UploadFile] = File(...)):
+    successful_uploads = []
+    failed_uploads = []
+
+    if not files:
+        raise HTTPException(
+            status_code=400,
+            detail="Please select at least one file.",
+        )
+
+    for file in files:
+        filename = file.filename or "unnamed file"
+        saved_path = None
+
+        try:
+            if not file.filename:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Filename required.",
+                )
+
+            extension = Path(filename).suffix.lower()
+
+            if extension not in ALLOWED_EXTENSIONS:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Only CSV, XLSX and XLS files are supported.",
+                )
+
+            UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+            saved_path = UPLOAD_DIR / f"{uuid4().hex}{extension}"
+            total_size = 0
+
+            with saved_path.open("wb") as output:
+                while chunk := await file.read(1024 * 1024):
+                    total_size += len(chunk)
+
+                    if total_size > MAX_FILE_SIZE:
+                        raise HTTPException(
+                            status_code=413,
+                            detail="File exceeds the 25 MB upload limit.",
+                        )
+
+                    output.write(chunk)
+
+            if total_size == 0:
+                raise HTTPException(
+                    status_code=400,
+                    detail="File is empty.",
+                )
+
+            df = load_dataset(str(saved_path))
+
+            if df.empty:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Dataset contains no data rows.",
+                )
+
+            profile = profile_dataset(df)
+            quality_report = analyze_data_quality(df)
+            eda_report = analyze_dataset(df)
+            cleaning_report = generate_cleaning_recommendations(df)
+
+            save_dataset_metadata(saved_path.stem, filename)
+
+            successful_uploads.append({
+                "message": "Dataset uploaded and analyzed successfully.",
+                "dataset_id": saved_path.stem,
+                "filename": filename,
+                "file_size_bytes": total_size,
+                "profile": profile,
+                "quality_report": quality_report,
+                "eda_report": eda_report,
+                "cleaning_report": cleaning_report,
+            })
+
+        except HTTPException as exc:
+            if saved_path:
+                saved_path.unlink(missing_ok=True)
+
+            failed_uploads.append({
+                "filename": filename,
+                "error": str(exc.detail),
+            })
+
+        except (ValueError, UnicodeDecodeError) as exc:
+            if saved_path:
+                saved_path.unlink(missing_ok=True)
+
+            failed_uploads.append({
+                "filename": filename,
+                "error": str(exc),
+            })
+
+        except Exception:
+            if saved_path:
+                saved_path.unlink(missing_ok=True)
+
+            failed_uploads.append({
+                "filename": filename,
+                "error": "Unable to read this dataset. Check that the file is valid.",
+            })
+
+        finally:
+            await file.close()
+
+    return {
+        "message": "Multiple dataset upload processing completed.",
+        "successful_uploads": successful_uploads,
+        "failed_uploads": failed_uploads,
+    }
+
+
 @app.get("/api/v1/datasets")
 def list_datasets():
     if not METADATA_FILE.exists():
