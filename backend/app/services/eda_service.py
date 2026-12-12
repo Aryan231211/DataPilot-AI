@@ -9,6 +9,7 @@ def analyze_dataset(df: pd.DataFrame) -> dict:
     categorical_analysis = {}
     distribution_analysis = {}
     correlation_analysis = {}
+    correlation_details = {}
     insights = []
 
     # 1. Numerical analysis
@@ -170,42 +171,98 @@ def analyze_dataset(df: pd.DataFrame) -> dict:
                 ),
             })
 
-    # 4. Correlation analysis
+
+    # 4. Advanced correlation analysis
     if len(numeric_df.columns) >= 2:
-        correlation_matrix = numeric_df.corr(method="pearson")
+        for i, column_a in enumerate(numeric_df.columns):
+            for column_b in numeric_df.columns[i + 1:]:
+                # Use pairwise complete observations.
+                pair_df = numeric_df[
+                    [column_a, column_b]
+                ].dropna()
 
-        for i, column_a in enumerate(correlation_matrix.columns):
-            for column_b in correlation_matrix.columns[i + 1:]:
-                correlation = correlation_matrix.loc[
-                    column_a, column_b
-                ]
+                sample_size = len(pair_df)
 
-                if pd.notna(correlation):
-                    correlation_value = float(correlation)
 
-                    correlation_analysis[
-                        f"{column_a} vs {column_b}"
-                    ] = correlation_value
+                # Require at least 3 valid observations.
+                if sample_size < 3:
+                    continue
 
-                    if abs(correlation_value) >= 0.8:
-                        direction = (
-                            "positive"
-                            if correlation_value > 0
-                            else "negative"
-                        )
+                # Skip pairs containing constant columns.
+                if (
+                    pair_df[column_a].nunique() < 2
+                    or pair_df[column_b].nunique() < 2
+                ):
+                    continue
 
-                        insights.append({
-                            "type": "correlation",
-                            "columns": [
-                                str(column_a),
-                                str(column_b),
-                            ],
-                            "message": (
-                                f"'{column_a}' and '{column_b}' "
-                                f"have a strong {direction} correlation "
-                                f"({correlation_value:.2f})."
-                            ),
-                        })
+
+                # Calculate Pearson and Spearman correlations.
+                pearson = pair_df[column_a].corr(
+                    pair_df[column_b],
+                    method="pearson",
+                )
+
+                spearman = pair_df[column_a].corr(
+                    pair_df[column_b],
+                    method="spearman",
+                )
+
+                # Skip undefined correlation values.
+                if pd.isna(pearson) or pd.isna(spearman):
+                    continue
+
+                pearson_value = float(pearson)
+                spearman_value = float(spearman)
+
+                # Preserve the existing flat Pearson structure.
+                pair_name = f"{column_a} vs {column_b}"
+
+                correlation_analysis[pair_name] = pearson_value
+
+                # Classify correlation strength using Pearson.
+                absolute_correlation = abs(pearson_value)
+
+                if absolute_correlation >= 0.80:
+                    strength = "very strong"
+                elif absolute_correlation >= 0.50:
+                    strength = "strong"
+                elif absolute_correlation >= 0.30:
+                    strength = "moderate"
+                else:
+                    strength = "weak"
+
+                if pearson_value > 0:
+                    direction = "positive"
+                elif pearson_value < 0:
+                    direction = "negative"
+                else:
+                    direction = "neutral"
+
+                # Store detailed correlation information.
+                correlation_details[pair_name] = {
+                    "pearson": pearson_value,
+                    "spearman": spearman_value,
+                    "sample_size": sample_size,
+                    "strength": strength,
+                    "direction": direction,
+                }
+
+                # Generate insights for strong relationships.
+                if absolute_correlation >= 0.50:
+                    insights.append({
+                        "type": "correlation",
+                        "columns": [
+                            str(column_a),
+                            str(column_b),
+                        ],
+                        "message": (
+                            f"'{column_a}' and '{column_b}' "
+                            f"have a {strength} {direction} "
+                            f"correlation "
+                            f"({pearson_value:.2f})."
+                        ),
+                    })
+
 
     # 5. Dataset overview
     return {
@@ -215,6 +272,7 @@ def analyze_dataset(df: pd.DataFrame) -> dict:
         "categorical_analysis": categorical_analysis,
         "distribution_analysis": distribution_analysis,
         "correlation_analysis": correlation_analysis,
+        "correlation_details": correlation_details,
         "insights": insights,
         "insight_count": len(insights),
     }
