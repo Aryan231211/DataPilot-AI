@@ -1,9 +1,6 @@
 
-import math
-
 import numpy as np
 import pandas as pd
-
 
 def analyze_dataset(df: pd.DataFrame) -> dict:
     """Generate exploratory data analysis results for a dataset."""
@@ -23,20 +20,63 @@ def analyze_dataset(df: pd.DataFrame) -> dict:
         if series.empty:
             continue
 
+        sample_size = int(series.count())
+        mean = float(series.mean())
+
+        standard_deviation = (
+            float(series.std()) if sample_size > 1 else 0.0
+        )
+
+        q1 = float(series.quantile(0.25))
+        q3 = float(series.quantile(0.75))
+        iqr = q3 - q1
+
+        variance = (
+            float(series.var()) if sample_size > 1 else 0.0
+        )
+
+        coefficient_of_variation = (
+            float(standard_deviation / abs(mean) * 100)
+            if mean != 0 else None
+        )
+
+        # Apply the same IQR detection rules as quality_service.py.
+        outlier_count = 0
+
+        if sample_size >= 8 and iqr > 0:
+            lower_bound = q1 - 1.5 * iqr
+            upper_bound = q3 + 1.5 * iqr
+
+            outlier_mask = (
+                (series < lower_bound) | (series > upper_bound)
+            )
+            outlier_count = int(outlier_mask.sum())
+
+        outlier_percentage = (
+            round(outlier_count / sample_size * 100, 2)
+            if sample_size else 0.0
+        )
+
         numerical_analysis[str(column)] = {
-            "count": int(series.count()),
-            "mean": float(series.mean()),
+            "count": sample_size,
+            "sample_size": sample_size,
+            "mean": mean,
             "median": float(series.median()),
-            "standard_deviation": (
-                float(series.std()) if len(series) > 1 else 0.0
-            ),
+            "standard_deviation": standard_deviation,
+            "variance": variance,
             "minimum": float(series.min()),
             "maximum": float(series.max()),
             "skewness": (
                 float(series.skew())
-                if len(series) >= 3 and series.nunique() > 1
+                if sample_size >= 3 and series.nunique() > 1
                 else None
             ),
+            "q1": q1,
+            "q3": q3,
+            "iqr": iqr,
+            "coefficient_of_variation": coefficient_of_variation,
+            "outlier_count": outlier_count,
+            "outlier_percentage": outlier_percentage,
         }
 
         # 2. Distribution analysis
@@ -77,13 +117,39 @@ def analyze_dataset(df: pd.DataFrame) -> dict:
 
     for column in categorical_df.columns:
         series = categorical_df[column]
+        non_missing = series.dropna()
+
+        sample_size = int(len(non_missing))
+        unique_values = int(non_missing.nunique())
+
+        unique_value_ratio = (
+            round(unique_values / sample_size, 4)
+            if sample_size else 0.0
+        )
 
         value_counts = series.value_counts(
             dropna=False
         ).head(10)
 
+        non_missing_counts = non_missing.value_counts()
+
+        if not non_missing_counts.empty:
+            most_frequent_value = str(non_missing_counts.index[0])
+            most_frequent_count = int(non_missing_counts.iloc[0])
+
+            most_frequent_percentage = round(
+                most_frequent_count / sample_size * 100, 2
+            )
+        else:
+            most_frequent_value = None
+            most_frequent_percentage = 0.0
+
         categorical_analysis[str(column)] = {
-            "unique_values": int(series.nunique()),
+            "sample_size": sample_size,
+            "unique_values": unique_values,
+            "unique_value_ratio": unique_value_ratio,
+            "most_frequent_value": most_frequent_value,
+            "most_frequent_percentage": most_frequent_percentage,
             "top_values": [
                 {
                     "value": (
@@ -95,7 +161,7 @@ def analyze_dataset(df: pd.DataFrame) -> dict:
             ],
         }
 
-        if series.nunique() == 1 and series.notna().any():
+        if unique_values == 1:
             insights.append({
                 "type": "categorical",
                 "column": str(column),
